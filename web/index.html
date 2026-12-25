@@ -2,89 +2,79 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>日文複習</title>
+<meta name="description" content="來學日本語課程複習：單字卡、文法講義、測驗、文章朗讀，離線也能用。">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2b3a55">
+<meta name="theme-color" content="#24493E">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="日文複習">
-<link rel="stylesheet" href="style.css?v=de22645f">
+<script>
+  // 先決定深淺色再畫畫面，開啟時才不會閃一下白光
+  (function () {
+    var t = "";
+    try { t = (JSON.parse(localStorage.getItem("jp_settings")) || {}).theme; } catch (e) { /* 沒有設定就跟著系統 */ }
+    if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+  })();
+</script>
+<link rel="stylesheet" href="css/app.css?v=300f1fc2">
 </head>
 <body>
-<header>
-  <button id="settings-toggle" title="設定" aria-label="設定">⚙️</button>
-  <h1>日文複習</h1>
-  <nav>
-    <button data-tab="intro" class="active">說明</button>
-    <button data-tab="cards">單字卡</button>
-    <button data-tab="grammar">文法</button>
-    <button data-tab="quiz">測驗</button>
-    <button data-tab="read">📖 文章</button>
-  </nav>
-</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-today" viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17zM8.5 16 7 20.5M15.5 16l1.5 4.5M7.5 9h5M7.5 12h8"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5zM12 6.5v13.2"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><path d="M8.5 3.5h11.5v13H8.5zM4.5 7.5v13h11M14.2 7v6M11.2 10h6"/></symbol>
+  <symbol id="i-ear" viewBox="0 0 24 24"><path d="M4 14.5V13a8 8 0 0 1 16 0v1.5M4 14.5h3.2V20H5.5A1.5 1.5 0 0 1 4 18.5zM20 14.5h-3.2V20h1.7a1.5 1.5 0 0 0 1.5-1.5z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3 20 20"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7.5h8.5M17.5 7.5H20M4 16.5h2.5M11.5 16.5H20M15 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.7a7.5 7.5 0 0 1 0 10.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path class="f" d="M7.5 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path class="f" d="M7 5.5h3v13H7zM14 5.5h3v13h-3z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path class="f" d="M18 6v12l-8.5-6z"/><path d="M6.5 6v12"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path class="f" d="M6 6v12l8.5-6z"/><path d="M17.5 6v12"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9.5 18h5M10 21h4M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.1 1 1.8h5c0-.7.4-1.3 1-1.8A6 6 0 0 0 12 3.5z"/></symbol>
+</defs></svg>
 
-<section id="lesson-picker">
-  <input type="search" id="lesson-search" placeholder="🔍 搜尋主題／文法／單字…" autocomplete="off">
-  <span id="lesson-checks"></span>
-</section>
-<button id="side-toggle" aria-label="收合/展開選單"></button>
-
-<main>
-  <div id="intro" class="tab active"></div>
-  <div id="cards" class="tab"></div>
-  <div id="grammar" class="tab"></div>
-  <div id="quiz" class="tab"></div>
-  <div id="read" class="tab"></div>
-</main>
-
-<div id="settings-panel" class="hidden">
-  <div class="settings-box">
-    <div class="settings-head"><h3>設定</h3><button id="set-close" aria-label="關閉">✕</button></div>
-
-    <div class="set-section">外觀</div>
-    <label class="set-row"><span>深色模式</span><input type="checkbox" id="set-dark"></label>
-    <label class="set-row"><span>極簡模式（只顯示文法課・會話課）</span><input type="checkbox" id="set-minimal"></label>
-    <label class="set-row"><span>字體大小</span><span class="fontsize-ctrl"><input type="range" id="set-fontsize-range" min="70" max="200" step="5" value="100"><input type="number" id="set-fontsize-num" min="70" max="200" step="5" value="100"><span class="unit">%</span></span></label>
-    <label class="set-row"><span>假名顯示方式</span><select id="set-kana"><option value="line">整句假名在下（預設）</option><option value="ruby">漢字上方注音（ふりがな）</option><option value="off">不顯示假名</option></select></label>
-    <div class="set-note">此設定<b>統一控制全站假名</b>（例句、單字、文章、圖解表格）。目前所有日文句子的漢字都已標上注音（覆蓋率 100%）。測驗頁與單字卡正面一律不顯示，以免洩題。</div>
-
-    <div class="set-section">練習份量</div>
-    <label class="set-row"><span>測驗每輪題數</span><select id="set-quizlen"><option value="10">10 題</option><option value="20">20 題</option><option value="30">30 題</option><option value="50">50 題</option><option value="0">全部</option></select></label>
-    <label class="set-row"><span>單字卡每輪張數</span><select id="set-cardlen"><option value="10">10 張</option><option value="20">20 張</option><option value="30">30 張</option><option value="50">50 張</option><option value="0">全部</option></select></label>
-    <div class="set-note">分批練習比較容易完成。單字卡會<b>優先給還不熟的</b>；測驗做完會顯示答對率，並可<b>只重做錯的題目</b>。</div>
-
-    <div class="set-section">學習進度</div>
-    <div class="set-row"><span>備份／還原單字熟練度與設定</span><span class="btn-pair"><button class="btn-next" id="prog-export">⬇ 匯出</button><button class="btn-next" id="prog-import">⬆ 匯入</button></span></div>
-    <input type="file" id="prog-file" accept="application/json,.json" hidden>
-    <div class="set-note">進度只存在<b>這個瀏覽器</b>裡。清除瀏覽資料、換手機，或 iPhone 用 Safari 分頁開又 7 天沒開時，進度可能會不見——建議偶爾匯出備份。手機建議用「加入主畫面」開啟。</div>
-
-    <div class="set-section">其他</div>
-    <label class="set-row"><span>內容更新紀錄</span><button class="btn-next" id="log-open">📋 開啟工作日誌</button></label>
-
-    <div class="set-section">語音</div>
-    <label class="set-row"><span>日語語音</span><select id="set-voice"><option value="">自動（挑最佳）</option></select></label>
-    <div class="set-hint" id="voice-now"></div>
-    <div class="set-note">📱 <b>iPhone／iPad</b>：因 Apple 政策限制，無法使用較佳語音，只能用基本的 <b>Kyoko</b>。<br>💻 <b>電腦／Android</b>：會自動使用較佳語音。</div>
-    <label class="set-row"><span>音量</span><input type="range" id="set-volume" min="0" max="100" step="5" value="100"></label>
-
-    <div class="set-section">單字自動播放</div>
-    <label class="set-row"><span>每個單字播放次數</span><input type="number" id="set-repeats" min="1" max="10" step="1" value="3"></label>
-    <label class="set-row"><span>每次發音的間隔（秒）</span><input type="number" id="set-repeat-gap" min="0" max="10" step="0.5" value="0.8"></label>
-    <label class="set-row"><span>換下一個單字前等待（秒）</span><input type="number" id="set-gap" min="1" max="30" step="1" value="4"></label>
-    <label class="set-row"><span>語速</span><input type="range" id="set-rate" min="0.3" max="2" step="0.1" value="0.9"></label>
+<a class="skip" href="#/">跳到內容</a>
+<div id="app">
+  <aside id="side">
+    <a class="brand" href="#/"><span class="brand-s" lang="ja" aria-hidden="true">あ</span><span>日文複習</span></a>
+    <nav id="nav" aria-label="主選單"></nav>
+    <div id="tree"></div>
+  </aside>
+  <div id="main">
+    <header id="bar"></header>
+    <main id="view" tabindex="-1"><noscript><p class="empty">這個網站需要開啟 JavaScript 才能使用。</p></noscript></main>
   </div>
+  <div id="player" role="region" aria-label="播放控制"></div>
+  <nav id="tabs" aria-label="主選單"></nav>
 </div>
+<div id="toast" role="status"></div>
+<dialog id="dlg"></dialog>
 
-<div id="log-panel" class="hidden">
-  <div class="settings-box">
-    <div class="settings-head"><h3>📋 工作日誌</h3><button id="log-close" aria-label="關閉">✕</button></div>
-    <div id="log-body" class="log-body"></div>
-  </div>
-</div>
-
-<script src="data.js?v=de22645f"></script>
-<script src="app.js?v=de22645f"></script>
+<script src="data.js?v=300f1fc2"></script>
+<script src="js/core.js?v=300f1fc2"></script>
+<script src="js/store.js?v=300f1fc2"></script>
+<script src="js/library.js?v=300f1fc2"></script>
+<script src="js/audio.js?v=300f1fc2"></script>
+<script src="js/ui.js?v=300f1fc2"></script>
+<script src="js/views/read.js?v=300f1fc2"></script>
+<script src="js/views/home.js?v=300f1fc2"></script>
+<script src="js/views/lesson.js?v=300f1fc2"></script>
+<script src="js/views/cards.js?v=300f1fc2"></script>
+<script src="js/views/quiz.js?v=300f1fc2"></script>
+<script src="js/views/listen.js?v=300f1fc2"></script>
+<script src="js/views/words.js?v=300f1fc2"></script>
+<script src="js/views/settings.js?v=300f1fc2"></script>
+<script src="js/app.js?v=300f1fc2"></script>
 </body>
 </html>

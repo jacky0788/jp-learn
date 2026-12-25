@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""把 data/lessons/*.yaml 編譯成複習材料。
+"""把 data/ 的 YAML 編譯成複習材料，並檢查內容。
 
 產出：
-  web/data.js           本機網頁複習用（window.LESSONS）
+  web/data.js               網站用的資料（LESSONS、ARTICLES、CHANGELOG、AUDIO）
   exports/anki_vocab.tsv    Anki 單字牌組（製表符分隔）
   exports/anki_grammar.tsv  Anki 文法牌組
 
 用法：python scripts/build.py
+其他：lint.py 內容檢查規則、speech.py 要錄音的清單、build_audio.py 錄音、check.py 上線前總檢查
 """
 import sys
 import json
@@ -18,6 +19,9 @@ try:
     import yaml
 except ImportError:
     sys.exit("缺少 PyYAML，請先執行：pip install pyyaml")
+
+import speech
+from lint import lint
 
 ROOT = Path(__file__).resolve().parent.parent
 LESSONS_DIR = ROOT / "data" / "lessons"   # 文法課（依冊）
@@ -34,7 +38,7 @@ GROUP_RANK = {"文法": 0, "会話": 1, "基礎": 2}
 # ⚠️ 安全鐵則：**只有切法唯一時才輸出**。有兩種以上切法（例：一日に一万歩、24時間）
 #    代表無法確定，寧可不標也不能標錯；這些會列進 lint 清單，之後用 {{漢字|假名}} 手動補。
 KANJI_R = r"一-鿿々〆ヶ"
-_OPT_PUNCT = "。、，,．.！!？?「」『』（）()・…—-~〜／/：:；;　 "
+_OPT_PUNCT = "。、，,．.！!？?「」『』（）()・…—-~〜／/：:；;　 \ue000"
 RUBY_RE = re.compile(r"\{\{([^|{}]+)\|([^{}]+)\}\}")
 RUBY_STATS = {}          # build 過程累積：ok/lex/manual/ambiguous/nomatch/none ＋ _list 待補清單
 RUBY_ITEMS = []          # 所有待標注音的 {jp,kana} 物件（載入完後由 assign_ruby 統一處理）
@@ -49,10 +53,17 @@ def _norm_kana(s):
     return s.replace("／", "").replace("/", "")
 
 
-def _clean_jp(jp):
-    jp = re.sub(r"【[^】]*】", "", jp)                        # 去【I】【無意志動詞×】等標記
-    jp = re.sub(r"(^|[\s　])[A-Za-zＡ-Ｚ][：:]", r"\1", jp)    # 去 A： B： 說話者標籤
-    return jp
+_HOLD = "\ue000"          # 暫代記號：kana 裡沒有對應的文字，對齊時跳過、標完再放回去
+
+
+def _hold_marks(jp):
+    """【I】這類標記與 A： B： 說話者標籤不會出現在 kana 裡 → 先換成暫代記號"""
+    kept = []
+
+    def hold(m):
+        kept.append(m.group(1))
+        return _HOLD
+    return re.sub(r"(【[^】]*】|(?:(?<=[\s　])|^)[A-Za-zＡ-Ｚ][：:])", hold, jp), kept
 
 
 def _segments(jp):
@@ -153,8 +164,8 @@ def _score_solution(segs, reads, alnum_literal, lex):
     return score, all_ok
 
 
-def _emit(segs, reads, alnum_literal):
-    out, i = [], 0
+def _emit(segs, reads, alnum_literal, kept=()):
+    out, i, kept = [], 0, list(kept)
     for kind, t in segs:
         if kind == "read" or (kind == "alnum" and not alnum_literal):
             r = reads[i]
@@ -163,7 +174,7 @@ def _emit(segs, reads, alnum_literal):
                 return None
             out.append("{{%s|%s}}" % (t, r))
         else:
-            out.append(t)
+            out.append(re.sub(_HOLD, lambda m: kept.pop(0), t))
     return "".join(out)
 
 
@@ -181,7 +192,7 @@ def ruby_markup(jp, kana, lex=None):
     if re.search(r"[／/]", kana) and not re.search(r"[／/]", jp) \
             and not re.search(r"[A-Za-zＡ-Ｚ][：:]", jp):
         return None, "none"
-    jpc = _clean_jp(jp)
+    jpc, kept = _hold_marks(jp)
     segs = _segments(jpc)
     if not any(k == "read" for k, _ in segs):
         return None, "none"
@@ -191,20 +202,20 @@ def ruby_markup(jp, kana, lex=None):
         if not sols:
             continue
         if len(sols) == 1:
-            mk = _emit(segs, list(sols[0]), alnum_literal)
+            mk = _emit(segs, list(sols[0]), alnum_literal, kept)
             return (mk, "ok") if mk else (None, "nomatch")
         if lex is None:
             return None, "ambiguous"
         scored = [(_score_solution(segs, list(s), alnum_literal, lex), s) for s in sols]
         good = [(sc, s) for (sc, ok), s in scored if ok]
         if len(good) == 1:
-            mk = _emit(segs, list(good[0][1]), alnum_literal)
+            mk = _emit(segs, list(good[0][1]), alnum_literal, kept)
             return (mk, "lex") if mk else (None, "nomatch")
         if good:                                  # 多個都通過 → 取分數唯一最高者
             best = max(sc for sc, _ in good)
             top = [s for sc, s in good if sc == best]
             if len(top) == 1:
-                mk = _emit(segs, list(top[0]), alnum_literal)
+                mk = _emit(segs, list(top[0]), alnum_literal, kept)
                 return (mk, "lex") if mk else (None, "nomatch")
         return None, "ambiguous"
     return None, "nomatch"
@@ -414,42 +425,43 @@ def load_changelog():
         return yaml.safe_load(fp) or []
 
 
-def build_web(lessons, articles):
+def build_web(lessons, articles, audio):
     WEB_DIR.mkdir(exist_ok=True)
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), default=str)
     payload = dump(lessons)
     apayload = dump(articles)
     cpayload = dump(load_changelog())
-    out = WEB_DIR / "data.js"
-    out.write_text("window.LESSONS = " + payload + ";\nwindow.ARTICLES = " + apayload +
-                   ";\nwindow.CHANGELOG = " + cpayload + ";\n", encoding="utf-8")
-    return out
+    (WEB_DIR / "data.js").write_text("window.LESSONS = " + payload + ";\nwindow.ARTICLES = " + apayload +
+                   ";\nwindow.CHANGELOG = " + cpayload +
+                   ";\nwindow.AUDIO = " + dump({"count": audio["count"], "bytes": audio["bytes"]}) + ";\n", encoding="utf-8")
+
+
+def _patch(path, fn):
+    """改寫文字檔的一小段：沒有變就不寫入，換行格式維持原樣。"""
+    raw = path.read_bytes()
+    text = fn(raw.decode("utf-8")).encode("utf-8")
+    if text != raw:
+        path.write_bytes(text)
 
 
 def stamp_version():
-    """以內容雜湊當版本號，自動寫進 index.html(?v=) 與 sw.js(CACHE)。
-    版本只在 data.js/app.js/style.css 內容變動時才改 → 不用手動 bump，也不會漏改造成快取不更新。"""
-    assets = []
-    for name in ("data.js", "app.js", "style.css"):
+    """以內容雜湊當版本號，寫進 index.html（?v=）與 sw.js（VER、要預先快取的 FILES）。
+    算哪些檔由 index.html 決定：新增 js／css 只要在 index.html 加一行「檔名?v=dev」，這裡不用改。
+    內容沒變 → 版本不變；內容有變 → 版本一定變，不用手動改版本。"""
+    idx, sw = WEB_DIR / "index.html", WEB_DIR / "sw.js"
+    ref = re.compile(r'((?:src|href)=")([\w./-]+\.(?:js|css))\?v=[^"]*"')
+    files = [m.group(2) for m in ref.finditer(idx.read_text(encoding="utf-8"))]
+    h = hashlib.sha1()
+    for name in files:
         p = WEB_DIR / name
-        if p.exists():
-            # 換行統一成 LF 再算：Windows（CRLF）與 Mac／雲端（LF）同樣內容才會得到同一個版本號
-            assets.append(p.read_bytes().replace(b"\r\n", b"\n"))
-    ver = hashlib.sha1(b"".join(assets)).hexdigest()[:8]
-
-    idx = WEB_DIR / "index.html"
-    if idx.exists():
-        html = idx.read_text(encoding="utf-8")
-        html = re.sub(r'(style\.css|app\.js|data\.js)\?v=[^"\']*',
-                      lambda m: "%s?v=%s" % (m.group(1), ver), html)
-        idx.write_text(html, encoding="utf-8")
-
-    sw = WEB_DIR / "sw.js"
-    if sw.exists():
-        swtext = sw.read_text(encoding="utf-8")
-        swtext = re.sub(r'(const CACHE = "jp-learn-)[^"]*(")',
-                        lambda m: m.group(1) + ver + m.group(2), swtext)
-        sw.write_text(swtext, encoding="utf-8")
+        if not p.exists():
+            sys.exit("index.html 用到的檔案不存在：web/%s" % name)
+        # 換行統一成 LF 再算：Windows（CRLF）與 Mac／雲端（LF）同樣內容才會得到同一個版本號
+        h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+    ver = h.hexdigest()[:8]
+    _patch(idx, lambda s: ref.sub(lambda m: '%s%s?v=%s"' % (m.group(1), m.group(2), ver), s))
+    _patch(sw, lambda s: re.sub(r'const FILES = \[.*?\];', "const FILES = %s;" % json.dumps(files), re.sub(
+        r'const VER = "[^"]*";', 'const VER = "%s";' % ver, s)))
     return ver
 
 
@@ -484,78 +496,8 @@ def build_anki(lessons):
     return len(vocab_rows), len(grammar_rows)
 
 
-def quiz_count(lz):
-    n = 0
-    for v in lz.get("vocab", []):
-        if isinstance(v, dict) and v.get("zh") and v.get("jp"):
-            n += 1
-    for g in lz.get("grammar", []):
-        for p in (g.get("practice") or []):
-            if p.get("q") and p.get("a"):
-                n += 1
-    for e in lz.get("exercises", []):
-        if isinstance(e, dict) and e.get("q") and e.get("a"):
-            n += 1
-    return n
-
-
-def lint_lessons(lessons):
-    """檢查內容完整性，回傳警告清單（不中斷 build，只提醒）。"""
-    w = []
-    for lz in lessons:
-        name = lz.get("_label") or lz.get("_code") or lz.get("_file")
-        grp = lz["_group"]
-        if not lz.get("title"):
-            w.append("[%s] 缺 title" % name)
-        if grp == "文法":
-            if lz.get("lesson") is None:
-                w.append("[%s] 文法課缺 lesson 欄位" % name)
-        else:
-            if not lz.get("topic"):
-                w.append("[%s] 缺 topic 欄位" % name)
-            if not lz.get("label"):
-                w.append("[%s] 缺 label 欄位" % name)
-        if not lz.get("intro"):
-            w.append("[%s] 缺 intro（導讀）" % name)
-        if not lz.get("goals"):
-            w.append("[%s] 缺 goals（學習目標）" % name)
-        for i, g in enumerate(lz.get("grammar", [])):
-            gp = g.get("point") or ("#%d" % (i + 1))
-            if not g.get("point"):
-                w.append("[%s] grammar#%d 缺 point" % (name, i + 1))
-            for ex in (g.get("examples") or []):
-                for k in ("jp", "kana", "zh"):
-                    if not ex.get(k):
-                        w.append("[%s/%s] 例句缺 %s：%s" % (name, gp, k, ex.get("jp") or ex.get("zh") or "?"))
-            for p in (g.get("practice") or []):
-                if not p.get("q") or not p.get("a"):
-                    w.append("[%s/%s] 練習題缺 q 或 a" % (name, gp))
-            tb = g.get("table")
-            if tb:
-                hl = len(tb.get("headers") or [])
-                rows = tb.get("rows") or []
-                if not rows:
-                    w.append("[%s/%s] table 無 rows" % (name, gp))
-                for ri, row in enumerate(rows):
-                    if hl and len(row) != hl:
-                        w.append("[%s/%s] 表格第%d列欄數(%d)≠表頭(%d)" % (name, gp, ri + 1, len(row), hl))
-        for v in lz.get("vocab", []):
-            if isinstance(v, dict):
-                if not v.get("jp"):
-                    w.append("[%s] 單字缺 jp" % name)
-                if not v.get("zh"):
-                    w.append("[%s] 單字缺 zh：%s" % (name, v.get("jp")))
-        qc = quiz_count(lz)
-        if qc < 6:
-            w.append("[%s] 測驗只有 %d 題（建議≥6，請補 practice 或 vocab）" % (name, qc))
-    return w
-
-
-def main():
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
+def load_all():
+    """讀進全部課程與文章並標好注音（build_audio.py 也用這個）"""
     lessons = load_lessons()
     if not lessons:
         sys.exit("找不到任何課程資料（data/lessons/*.yaml）")
@@ -564,28 +506,36 @@ def main():
     load_extra_readings()            # 人工補充讀音（data/readings.yaml）
     build_text_lexicon(lessons, articles)
     annotate_lessons(lessons)        # 練習題／接続／標題／表格也補注音
-    web_out = build_web(lessons, articles)
+    return lessons, articles
+
+
+def build_all():
+    """讀資料、標注音、接上音檔，寫出網站資料與 Anki 牌組。回傳 (lessons, articles, audio, 版本, 單字張數, 文法張數)"""
+    lessons, articles = load_all()
+    audio = speech.attach(lessons, articles)
+    build_web(lessons, articles, audio)
     ver = stamp_version()
-    nv, ng = build_anki(lessons)
-    total_vocab = sum(len(l["vocab"]) for l in lessons)
-    n_bun = sum(1 for l in lessons if l["_group"] == "文法")
-    n_kai = sum(1 for l in lessons if l["_group"] == "会話")
-    n_kis = sum(1 for l in lessons if l["_group"] == "基礎")
-    art_sent = sum(len(a.get("body") or []) for a in articles)
+    return (lessons, articles, audio, ver) + build_anki(lessons)
+
+
+def content_problems(lessons, articles, audio):
+    """課程內容的所有提醒（規則在 lint.py）"""
+    return lint(lessons, articles) + ["唸不出來（漢字、數字或英文字母沒有標讀音）：" + x for x in audio["unread"]]
+
+
+def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    lessons, articles, audio, ver, nv, ng = build_all()
+    n = lambda g: sum(1 for l in lessons if l["_group"] == g)
     print("已載入 文法課 %d、會話課主題 %d、基礎文法 %d、文章 %d篇(%d句)；單字 %d、文法 %d" % (
-          n_bun, n_kai, n_kis, len(articles), art_sent, total_vocab,
-          sum(len(l["grammar"]) for l in lessons)))
-    print("  -> %s（版本 %s 已自動戳印到 index.html／sw.js）" % (web_out.relative_to(ROOT), ver))
+          n("文法"), n("会話"), n("基礎"), len(articles), sum(len(a["body"]) for a in articles),
+          sum(len(l["vocab"]) for l in lessons), sum(len(l["grammar"]) for l in lessons)))
+    print("  -> web/data.js（版本 %s 已自動戳印到 index.html／sw.js）" % ver)
     print("  -> exports/anki_vocab.tsv (%d 張)、exports/anki_grammar.tsv (%d 張)" % (nv, ng))
-    warns = lint_lessons(lessons)
-    for a in articles:
-        nm = a.get("title") or a.get("_file")
-        if not a.get("body"):
-            warns.append("[文章:%s] 沒有 body 內容" % nm)
-        for si, s in enumerate(a.get("body") or []):
-            for k in ("jp", "kana", "zh"):
-                if not s.get(k):
-                    warns.append("[文章:%s] 第%d句缺 %s" % (nm, si + 1, k))
+    warns = content_problems(lessons, articles, audio)
     if warns:
         print("\n⚠️ 內容檢查發現 %d 個提醒：" % len(warns))
         for x in warns:
@@ -593,8 +543,8 @@ def main():
     else:
         print("\n內容檢查：全部通過 ✅")
     report_ruby()
-    print("\n複習網頁：用瀏覽器開啟 web/index.html")
-    print("Anki：匯入 exports/*.tsv（匯入時欄位選 製表符 / Tab 分隔）")
+    report_audio(audio)
+    print("\n上線前請再跑 python scripts/check.py（測試、隱私、錄音一次查完）")
 
 
 # ==== 沒有 kana 欄的欄位（練習題／接続／文法點標題／表格）也標注音 ====
@@ -615,7 +565,7 @@ def load_extra_readings():
         return
     with open(f, encoding="utf-8") as fp:
         d = yaml.safe_load(fp) or {}
-    EXTRA_READINGS.update({str(k): str(v) for k, v in d.items() if k and v})
+    EXTRA_READINGS.update({str(k): str(v or "") for k, v in d.items() if k})      # 空字串＝那個字在這裡是中文，不標
 
 
 def build_text_lexicon(lessons, articles):
@@ -655,25 +605,41 @@ def build_text_lexicon(lessons, articles):
     TEXT_LEX["plain"] = {k: max(v, key=v.get) for k, v in plain.items() if len(v) == 1}
 
 
+# 「おっと（丈夫）」：假名後面的括號裡沒有假名＝中文意思，不能標日文讀音
+ZH_GLOSS = re.compile(r"(?<=[%s])[（(][^（）()%s]*[）)]" % (KANA_CLS, KANA_CLS))
+
+
 def annotate_text(t):
     """把文字中『能確定讀音的整段漢字』加上 {{漢字|假名}}；不確定就原樣保留"""
-    if not t or RUBY_RE.search(t):
+    if not t:
         return t, 0, 0
+    # 手寫標注的地方照作者寫的，其他漢字照常自動標；同一個漢字段再出現時沿用手寫的讀音（食べる→食べ[すぎる]）
+    mark = dict(RUBY_RE.findall(t))
     hit = miss = 0
     out, last = [], 0
+    skip = [m.span() for m in RUBY_RE.finditer(t)] + [m.span() for m in ZH_GLOSS.finditer(t)]
     for m in re.finditer(r"[%s]+" % KANJI_R, t):
+        if any(a < m.start() < b for a, b in skip):
+            continue
         seg = m.group()
-        nxt = re.match(r"^[%s]{0,2}" % KANA_CLS, t[m.end():]).group()
+        nxt = re.match(r"[%s]{0,2}" % KANA_CLS, re.sub(r"[\[\]]", "", t[m.end():])).group()     # 書[け]る 的送假名是「ける」
         prev = t[m.start() - 1] if m.start() else ""
         after_num = bool(re.match(r"[0-9０-９]", prev))        # 數字後面＝量詞，要用音讀
-        # 優先順序：數字後量詞 → 語料的送假名context → 人工(帶送假名) → 人工 → 語料唯一讀音
-        rd = (EXTRA_READINGS.get("#" + seg) if after_num else None) \
+        num = next((k for k in ("#%s|%s" % (seg, nxt[:1]), "#" + seg) if k in EXTRA_READINGS), "") if after_num else ""
+        keys = [num, seg + "|" + nxt, seg + "|" + nxt[:1], seg]
+        if next((EXTRA_READINGS[k] for k in keys if k in EXTRA_READINGS), None) == "":
+            continue
+        # 優先順序：數字後量詞 → 人工(帶兩個送假名) → 語料的送假名context → 人工(帶送假名) → 人工 → 語料唯一讀音
+        rd = EXTRA_READINGS.get(num) \
+            or (EXTRA_READINGS.get(seg + "|" + nxt) if len(nxt) == 2 else None) \
             or TEXT_LEX["ctx"].get((seg, nxt)) \
             or EXTRA_READINGS.get(seg + "|" + nxt[:1]) \
             or EXTRA_READINGS.get(seg) \
             or TEXT_LEX["plain"].get(seg)
-        if after_num and not EXTRA_READINGS.get("#" + seg) and seg in ("時", "人", "日", "月", "分", "本", "回", "個"):
+        if after_num and not num and seg in ("時", "人", "日", "月", "分", "本", "回", "個"):
             rd = None                                          # 量詞讀音會變（1本→いっぽん），不確定就不標
+        elif mark:                                             # 有手寫標注：沿用；數字後的量詞（3階[さんがい]）不自作主張
+            rd = mark.get(seg, rd) if not after_num else EXTRA_READINGS.get(num)
         out.append(t[last:m.start()])
         if rd:
             out.append("{{%s|%s}}" % (seg, rd)); hit += 1
@@ -690,7 +656,7 @@ def is_reading_quiz(q, a):
         return True
     # 題目只有「數字＋量詞」而答案是純假名（例：1本 的唸法？→ いっぽん）
     a2 = re.sub(r"[\s　。、！？!?・（）()「」/／×○]", "", a or "")
-    return bool(a2) and bool(re.fullmatch(r"[%s]+" % KANA_CLS, a2)) \
+    return bool(a2) and bool(re.fullmatch(r"[%s]+" % KANA_CLS, a2)) and not re.search(r"[%s]" % KANA_CLS, q or "") \
         and bool(re.search(r"[0-9０-９][%s]" % KANJI_R, q or ""))
 
 
@@ -706,9 +672,13 @@ def annotate_lessons(lessons):
         a, h, m = annotate_text(v)
         if h or RUBY_RE.search(v):     # 自動標到，或 YAML 已手寫 {{漢字|假名}}
             o[dst] = a
+            o[key] = RUBY_RE.sub(r"\1", v)
         hit += h; miss += m
 
     for l in lessons:
+        for p in l.get("exercises") or []:
+            do(p, "q", "_rq")
+            do(p, "a", "_ra")
         for g in l.get("grammar") or []:
             if not isinstance(g, dict):
                 continue
@@ -717,6 +687,7 @@ def annotate_lessons(lessons):
                 rs = [annotate_text(s) for s in g["setsuzoku"]]
                 if any(x[1] for x in rs) or any(RUBY_RE.search(s) for s in g["setsuzoku"]):
                     g["_rsetsuzoku"] = [x[0] for x in rs]
+                    g["setsuzoku"] = [RUBY_RE.sub(r"\1", s) for s in g["setsuzoku"]]
                 hit += sum(x[1] for x in rs); miss += sum(x[2] for x in rs)
             for p in (g.get("practice") or []):
                 # 考「怎麼唸」的題目：題目不標，否則直接洩答案
@@ -758,6 +729,21 @@ def report_ruby():
     if th or tm:
         print("   📝 練習題／接続／標題／表格：已標 %d 段、未標 %d 段（未標多為中文敘述，本來就不該注音）"
               % (th, tm))
+
+
+def report_audio(audio):
+    """錄好的語音還差哪些（沒錄的句子，網站會先用裝置內建的機械語音代唸）"""
+    print("\n🔊 語音：已錄 %d 條（%.1f MB）" % (audio["count"], audio["bytes"] / 1e6), end="")
+    todo = audio["missing"] + audio["stale"]
+    if not todo:
+        print("，全部錄好 ✅")
+        return
+    print("，⚠️ 還沒錄 %d 條、重音規則改過要重錄 %d 條 → 請在本機執行 python scripts/build_audio.py，再跑一次本程式"
+          % (len(audio["missing"]), len(audio["stale"])))
+    for ln in todo[:10]:
+        print("      [%s] %s" % (ln.where, ln.text))
+    if len(todo) > 10:
+        print("      …其餘用 python scripts/build_audio.py --list 看")
 
 
 if __name__ == "__main__":

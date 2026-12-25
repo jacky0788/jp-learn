@@ -14,6 +14,7 @@
 """
 import sys
 import os
+import re
 import subprocess
 import socket
 import webbrowser
@@ -73,6 +74,26 @@ def lan_ip():
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        """補上 Python 內建伺服器沒有的分段讀取：iPhone 要能分段讀才肯播音檔。"""
+        part = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range") or "")
+        path = self.translate_path(self.path)
+        if not part or not os.path.isfile(path):
+            super().do_GET()
+            return
+        with open(path, "rb") as f:
+            body = f.read()
+        first, last = int(part[1]), min(int(part[2] or len(body)), len(body) - 1)
+        if first > last:
+            self.send_error(416)
+            return
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Range", f"bytes {first}-{last}/{len(body)}")
+        self.send_header("Content-Length", str(last - first + 1))
+        self.end_headers()
+        self.wfile.write(body[first:last + 1])
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         super().end_headers()
