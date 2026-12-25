@@ -3,7 +3,7 @@
 //   await layoutAudit()                          全部頁面
 //   await layoutAudit({ from: 0, count: 150 })   分段跑（工具有時間限制時）
 //   await layoutAudit({ only: /B3L07/ })         只看某一課
-// 寬度至少看 320、375、768、1024、1440，深色淺色都要。結果裡的「×12」是出現次數，後面是其中一頁的網址。
+// 寬度至少看 320、375、768、1024、1440，深色淺色、黑板綠和墨藍（設定的「配色」）都要。結果裡的「×12」是出現次數，後面是其中一頁的網址。
 // 一頁約 0.12 秒，手機寬度全部走完約 45 秒。
 window.layoutAudit = async function ({ only, from = 0, count = 9999, wait = 105, top = 14 } = {}) {
   const L = JP.lib, W = document.documentElement.clientWidth, phone = W < 720;

@@ -22,7 +22,8 @@
       const s = S.settings, vs = JP.audio.jaVoices(), info = root.AUDIO || {};
       return `<div class="page"><h1 class="h-page">設定</h1><div class="sheet sets">
         <section><h2>畫面</h2>
-          <div class="opt"><span>配色</span>${U.seg("theme", s.theme === "dark" || s.theme === "light" ? s.theme : "auto", [["auto", "跟著系統"], ["light", "白紙"], ["dark", "黑板"]])}</div>
+          <div class="opt"><span>明暗</span>${U.seg("theme", s.theme === "dark" || s.theme === "light" ? s.theme : "auto", [["auto", "跟著系統"], ["light", "淺色"], ["dark", "深色"]])}</div>
+          <div class="opt"><span>配色</span>${U.seg("color", s.color === "navy" ? "navy" : "green", [["green", "黑板綠"], ["navy", "墨藍"]])}</div>
           <div class="opt"><span>假名顯示</span>${U.seg("kana", S.kanaMode(), [["line", "整句在下面"], ["ruby", "標在漢字上"], ["off", "不顯示"]])}</div>
           <p class="preview" id="kana-pv"></p>
           <div class="opt"><span>字的大小</span><span class="step"><button type="button" class="btn small" data-act="font" data-d="-10" aria-label="縮小">－</button><output id="fs-out">${fontScale()}%</output><button type="button" class="btn small" data-act="font" data-d="10" aria-label="放大">＋</button></span></div>
@@ -54,8 +55,9 @@
     ready() { preview(); },
     click(e) {
       const t = e.target, by = n => { const b = t.closest(`[data-${n}]`); return b && b.closest(".seg") ? b.dataset[n] : null; };
-      const theme = by("theme"), kana = by("kana"), sp = by("speed"), voice = by("voice");
+      const theme = by("theme"), color = by("color"), kana = by("kana"), sp = by("speed"), voice = by("voice");
       if (theme) S.settings.theme = theme;
+      else if (color) S.settings.color = color;
       else if (kana) S.settings.kanaMode = kana;
       else if (sp) { JP.audio.setSpeed(+sp); }
       else if (voice) S.settings.voiceMode = voice;

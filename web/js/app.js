@@ -12,10 +12,11 @@
   function look() {
     const dark = S.isDark();
     document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.classList.toggle("navy", S.settings.color === "navy");
     document.body.classList.toggle("kana-off", S.kanaMode() === "off");
     document.documentElement.style.setProperty("--fs", S.num("fontScale", 70, 200, 100) / 100);
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = dark ? "#20382F" : "#24493E";                 // 和上方列同色（--board）
+    if (m) m.content = root.getComputedStyle(document.documentElement).getPropertyValue("--board").trim() || m.content;   // 手機的狀態列和上方列同色
   }
 
   // ---- 路由：#/lesson/B3L06/grammar/3 → { name:"lesson", args:["B3L06","grammar","3"] } ----

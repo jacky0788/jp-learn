@@ -14,14 +14,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="日文複習">
 <script>
-  // 先決定深淺色再畫畫面，開啟時才不會閃一下白光
+  // 先決定深淺色和配色再畫畫面，開啟時才不會閃一下別的顏色
   (function () {
-    var t = "";
-    try { t = (JSON.parse(localStorage.getItem("jp_settings")) || {}).theme; } catch (e) { /* 沒有設定就跟著系統 */ }
-    if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+    var s = {}, c = document.documentElement.classList;
+    try { s = JSON.parse(localStorage.getItem("jp_settings")) || {}; } catch (e) { /* 沒有設定就用預設 */ }
+    if (s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) c.add("dark");
+    if (s.color === "navy") c.add("navy");
   })();
 </script>
-<link rel="stylesheet" href="css/app.css?v=5305d88c">
+<link rel="stylesheet" href="css/app.css?v=677b55d1">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -61,20 +62,20 @@
 <div id="toast" role="status"></div>
 <dialog id="dlg"></dialog>
 
-<script src="data.js?v=5305d88c"></script>
-<script src="js/core.js?v=5305d88c"></script>
-<script src="js/store.js?v=5305d88c"></script>
-<script src="js/library.js?v=5305d88c"></script>
-<script src="js/audio.js?v=5305d88c"></script>
-<script src="js/ui.js?v=5305d88c"></script>
-<script src="js/views/read.js?v=5305d88c"></script>
-<script src="js/views/home.js?v=5305d88c"></script>
-<script src="js/views/lesson.js?v=5305d88c"></script>
-<script src="js/views/cards.js?v=5305d88c"></script>
-<script src="js/views/quiz.js?v=5305d88c"></script>
-<script src="js/views/listen.js?v=5305d88c"></script>
-<script src="js/views/words.js?v=5305d88c"></script>
-<script src="js/views/settings.js?v=5305d88c"></script>
-<script src="js/app.js?v=5305d88c"></script>
+<script src="data.js?v=677b55d1"></script>
+<script src="js/core.js?v=677b55d1"></script>
+<script src="js/store.js?v=677b55d1"></script>
+<script src="js/library.js?v=677b55d1"></script>
+<script src="js/audio.js?v=677b55d1"></script>
+<script src="js/ui.js?v=677b55d1"></script>
+<script src="js/views/read.js?v=677b55d1"></script>
+<script src="js/views/home.js?v=677b55d1"></script>
+<script src="js/views/lesson.js?v=677b55d1"></script>
+<script src="js/views/cards.js?v=677b55d1"></script>
+<script src="js/views/quiz.js?v=677b55d1"></script>
+<script src="js/views/listen.js?v=677b55d1"></script>
+<script src="js/views/words.js?v=677b55d1"></script>
+<script src="js/views/settings.js?v=677b55d1"></script>
+<script src="js/app.js?v=677b55d1"></script>
 </body>
 </html>

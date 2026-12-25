@@ -23,7 +23,7 @@
   // ---- 設定 ----
   const saved = json("jp_settings", {});
   const settings = Object.assign({
-    theme: "auto", minimal: false, fontScale: 100, kanaMode: "line", vocabEx: true,
+    theme: "auto", color: "green", minimal: false, fontScale: 100, kanaMode: "line", vocabEx: true,
     quizLen: 20, cardLen: 20,
     speed: 1, volume: 1, voiceMode: "clip", voiceName: "",
     repeats: 3, repeatGap: 0.8, gap: 4,
