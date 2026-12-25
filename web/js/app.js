@@ -15,7 +15,7 @@
     document.body.classList.toggle("kana-off", S.kanaMode() === "off");
     document.documentElement.style.setProperty("--fs", S.num("fontScale", 70, 200, 100) / 100);
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = dark ? "#172722" : "#24493E";
+    if (m) m.content = dark ? "#20382F" : "#24493E";                 // 和上方列同色（--board）
   }
 
   // ---- 路由：#/lesson/B3L06/grammar/3 → { name:"lesson", args:["B3L06","grammar","3"] } ----

@@ -3,7 +3,7 @@
 // 帶 ?v= 的 js、css、data.js：網址裡就有版本號，快取有就直接用，開啟比較快。
 // 音檔：檔名由內容決定，抓過一次就一直留著；網站改版也不清掉。
 // VER 和 FILES 由 scripts/build.py 依 index.html 自動寫入，不要手動改。
-const VER = "300f1fc2";
+const VER = "5305d88c";
 const FILES = ["css/app.css", "data.js", "js/core.js", "js/store.js", "js/library.js", "js/audio.js", "js/ui.js", "js/views/read.js", "js/views/home.js", "js/views/lesson.js", "js/views/cards.js", "js/views/quiz.js", "js/views/listen.js", "js/views/words.js", "js/views/settings.js", "js/app.js"];
 const CACHE = "jp-learn-" + VER;
 const AUDIO = "jp-audio-v1";                       // 和 js/audio.js 的 CACHE 相同

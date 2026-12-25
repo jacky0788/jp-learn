@@ -1,14 +1,14 @@
-/* 日文複習：練習簿（淺色）與黑板（深色）。
+/* 日文複習：上方是黑板（綠），底色和文字用中性灰，不帶綠。
    版面分三段：手機 <720px（底部分頁）、平板 720–1079px（左側窄欄）、電腦 ≥1080px（左側課程樹，夠寬再加右側目錄）。
    內容用 rem（跟著「字的大小」縮放），外框用 px（縮放時不會把內容擠掉）。 */
 
 :root {
   --fs: 1;
   color-scheme: light;
-  --desk: #e6eeea; --paper: #ffffff; --tint: #f3f7f4; --ink: #1a2622; --ink2: #43534c; --ink3: #5a6a62;
-  --line: #cbd8d1; --grid: #8fb3a3;
+  --desk: #eff0f1; --paper: #ffffff; --tint: #f5f6f7; --ink: #1c1f21; --ink2: #474c50; --ink3: #60666b;
+  --line: #d5d8db; --grid: #aab1b6;
   --board: #24493e; --board-edge: #b98a55; --chalk: #f4f7f1; --chalk2: #c8d7ce; --chalk-grid: #7fa595;
-  --green: #1d6850; --on-green: #ffffff; --green-bg: #dcebe3;
+  --green: #1d6850; --on-green: #ffffff; --green-bg: #e2ede8;
   --red: #b92c1b; --red-bg: #fbe8e4; --mark: #ffe38a; --mark-ink: #2a2300;
   --focus: #1d6850;
   --jp: "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "YuKyokasho Yoko", "YuKyokasho", "Klee", "Klee One", "Hiragino Maru Gothic ProN", "Yu Gothic Medium", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
@@ -18,10 +18,10 @@
 }
 .dark {
   color-scheme: dark;
-  --desk: #14231e; --paper: #1b2e27; --tint: #22382f; --ink: #edf2ec; --ink2: #c1cfc7; --ink3: #a2b3aa;
-  --line: #385247; --grid: #567a6b;
+  --desk: #121314; --paper: #1c1e20; --tint: #26292b; --ink: #eceeef; --ink2: #c4c8cb; --ink3: #a1a7ab;
+  --line: #3b4043; --grid: #616a6f;
   --board: #20382f; --board-edge: #8d6a42; --chalk: #f4f7f1; --chalk2: #bccdc3; --chalk-grid: #63897a;
-  --green: #8fd3b6; --on-green: #10241d; --green-bg: #2b483d;
+  --green: #8fd3b6; --on-green: #10241d; --green-bg: #2a3b35;
   --red: #ff9f8e; --red-bg: #47302b; --mark: #f1d874; --mark-ink: #2a2300;
   --focus: #f1d874;
 }
@@ -437,7 +437,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .t-act { font-weight: 700; text-decoration: underline; white-space: nowrap; min-height: 36px; }
 .t-x { display: grid; place-items: center; width: 36px; height: 36px; margin: -4px -8px -4px 0; }
 dialog { width: min(30rem, calc(100vw - 32px)); border: 0; border-radius: 10px; padding: 24px; background: var(--paper); color: var(--ink); }
-dialog::backdrop { background: rgba(10, 24, 18, .55); }
+dialog::backdrop { background: rgba(16, 18, 20, .55); }
 dialog h2 { font-size: 1.2rem; margin-bottom: 10px; }
 dialog .row { justify-content: flex-end; margin-top: 22px; }
 
