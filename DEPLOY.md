@@ -6,7 +6,9 @@
 - 每次 `git push`，GitHub 會在**雲端**自動 `pip install pyyaml`、跑 `scripts/build.py`、
   把 **`web/` 資料夾**發佈成網站。
 - **照片不會上傳**（`raw/` 已排除），所以黑板上同學的臉不會外流。
-- 網站是公開連結（有連結的人都能看；內容只是日文課程文字）。
+- 網站是公開連結（有連結的人都能看；內容只有日文課程文字和 AI 合成的發音）。
+- **雲端不會錄音**：發音要先在自己的電腦錄好，把 `web/audio/` 和 `data/audio.tsv` 一起 commit。
+  全部約 65 MB，GitHub Pages 的上限是 1 GB。
 
 ---
 
@@ -57,17 +59,19 @@ https://你的帳號.github.io/jp-learn/
 
 ## 之後要更新內容（新增課程）
 
-1. 用 Claude 匯入新課（產生 `data/lessons/B?L??.yaml`）
-2. 在本資料夾執行：
+1. 把照片交給 AI agent 匯入新課，流程在 [docs/MAINTENANCE.md](docs/MAINTENANCE.md)
+2. 執行 `python scripts/check.py`，全部通過才繼續
+3. 在本資料夾執行：
    ```bash
    git add -A
+   git status        # 看一下：不能有 raw/、.tts/
    git commit -m "新增第X課"
    git push
    ```
-3. 約 1 分鐘後網站自動更新（GitHub Actions 會自動重新 build）。
+4. 約 1 分鐘後網站自動更新（GitHub Actions 會自動重新 build）。
 
-> 連你電腦都不想開？也可以直接在 GitHub 網站上編輯 `data/lessons/*.yaml` 再 commit，
-> 一樣會自動更新——但「從照片辨識整理」這一步還是交給 Claude 最省事。
+> 只改幾個字也可以直接在 GitHub 網站上編輯 YAML 再 commit，一樣會自動更新。
+> 改到日文時，那一句會先用裝置內建的語音唸，等下次在電腦上補錄。
 
 ---
 
@@ -83,4 +87,4 @@ gh api -X POST repos/{owner}/jp-learn/pages -f build_type=workflow
 
 ## 想要更私密？
 目前是「有連結就能看」。若日後想加**密碼保護**，改用 **Cloudflare Pages**（可串私人 repo、
-連照片都能一起私密備份，並用 Cloudflare Access 設密碼）。需要時再請 Claude 協助切換。
+連照片都能一起私密備份，並用 Cloudflare Access 設密碼）。需要時再請 agent 協助切換。
